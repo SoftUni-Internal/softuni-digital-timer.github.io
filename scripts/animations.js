@@ -6,34 +6,53 @@ import {
     parseQueryString,
 } from './utils.js';
 
-let animationId;
-let countdownTime = 0;
-let lastTimeCalled = 0;
+// The countdown is based on a wall-clock end time instead of counting frames,
+// because browsers pause requestAnimationFrame (and throttle timers) in
+// background tabs. Computing the remaining time from Date.now() keeps the
+// timer accurate no matter how long the tab was hidden.
+let intervalId = null;
+let endTime = 0;
 
-function startUpdateSeconds(elapsedTime) {
-    if ((elapsedTime - lastTimeCalled) >= 1000 || lastTimeCalled === 0) {
-
-        lastTimeCalled = elapsedTime;
-        countdownTime = (Number(elements.time.minutes().textContent) * 60) + Number(elements.time.seconds().textContent);
-
-        const minutes = elements.time.minutes().textContent;
-        const seconds = elements.time.seconds().textContent;
-
-        if (seconds > 0) {
-            const changedSeconds = seconds - 1;
-            elements.time.seconds().textContent = formatTimeContent(changedSeconds);
-        } else if (minutes > 0) {
-            const changedMinutes = minutes - 1;
-            elements.time.minutes().textContent = formatTimeContent(changedMinutes);
-            elements.time.seconds().textContent = 59;
-        } else if (parseQueryString(location.search).prep) {
-            elements.time.minutes().textContent = formatTimeContent(getMinutesToSet());
-        }
-    }
-    animationId = requestAnimationFrame(startUpdateSeconds)
+function readDisplayedSeconds() {
+    return (Number(elements.time.minutes().textContent) * 60) + Number(elements.time.seconds().textContent);
 }
 
+function render(totalSeconds) {
+    elements.time.minutes().textContent = formatTimeContent(Math.floor(totalSeconds / 60));
+    elements.time.seconds().textContent = formatTimeContent(totalSeconds % 60);
+}
+
+function tick() {
+    let remaining = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
+
+    if (remaining === 0 && parseQueryString(location.search)?.prep) {
+        remaining = getMinutesToSet() * 60;
+        endTime = Date.now() + remaining * 1000;
+    }
+
+    render(remaining);
+}
+
+function start() {
+    if (intervalId !== null) { return; }
+    endTime = Date.now() + readDisplayedSeconds() * 1000;
+    intervalId = setInterval(tick, 200);
+    tick();
+}
+
+function stop() {
+    if (intervalId === null) { return; }
+    tick();
+    clearInterval(intervalId);
+    intervalId = null;
+}
+
+// Refresh immediately when the tab becomes visible again.
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && intervalId !== null) { tick(); }
+});
+
 export const animationFrame = {
-    startUpdateSeconds: () => requestAnimationFrame(startUpdateSeconds),
-    stopUpdateSeconds: () => cancelAnimationFrame(animationId)
+    startUpdateSeconds: start,
+    stopUpdateSeconds: stop
 };

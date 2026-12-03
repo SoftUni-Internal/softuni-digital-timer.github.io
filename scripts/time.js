@@ -1,9 +1,14 @@
+import { isStartedYet } from './controls.js';
+
 function getCurrentValue(move) {
     if (move < 0) { return 1; }
     if (move > 0) { return -1; }
 }
 
 function eventHandler(e) {
+    // Don't let an accidental scroll change the time while the timer is running.
+    if (isStartedYet()) { return; }
+
     const move = e.deltaY;
     const element = e.currentTarget;
     const time = Number(element.textContent);
