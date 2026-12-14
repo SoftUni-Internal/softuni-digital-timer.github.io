@@ -5,6 +5,7 @@ import {
 } from './utils.js';
 
 import { setupModal } from './modal.js';
+import { setupXmas } from './xmas.js';
 
 document.onload = (() => {
     setupEvents();
@@ -14,4 +15,6 @@ document.onload = (() => {
     setupModal();
 
     manageQueryString(location.search);
+
+    setupXmas();
 })();
